@@ -1,100 +1,232 @@
-# BÀI TẬP 01: Phân tích yêu cầu nghiệp vụ mở tài khoản ngân hàng trực tuyến (eKYC) bằng Prompt (SS12)
+# BÀI TẬP 05: Refactor và hoàn thiện hệ thống với Clean Code & Design Pattern (SS12)
 
-## PHẦN 1: CHUỖI PROMPT ĐÃ SỬ DỤNG (TƯƠNG ĐƯƠNG FILE 01)
+## PHẦN 1: PROMPT YÊU CẦU CODE REVIEW & REFACTOR (FILE 01)
 
-### Lượt Prompt 1: Thiết lập vai trò & Phân tích hệ thống
 ```text
-[Vai trò] Hãy đóng vai trò là một Senior Business Analyst (BA) có 10 năm kinh nghiệm trong lĩnh vực FinTech và Ngân hàng số (Digital Banking).
-[Bối cảnh] Ngân hàng số ABC Bank đang muốn số hóa hoàn toàn quy trình mở tài khoản và phát hành thẻ thông qua quy trình eKYC (Electronic Know Your Customer). Mục tiêu cốt lõi của dự án là "Zero manual operation" – giảm thiểu tối đa sự can thiệp của giao dịch viên con người.
-[Luồng cơ bản] Khách hàng tải app -> Đăng ký thông tin cơ bản (SĐT, Email) -> Chụp ảnh 2 mặt CCCD -> Quét khuôn mặt (Liveness check) -> Hệ thống tự động đối chiếu dữ liệu -> Cấp số tài khoản tự động nếu hợp lệ.
-[Nhiệm vụ] Hãy phân tích hệ thống trên và trả về một bản báo cáo nghiệp vụ chi tiết bao gồm các thành phần sau:
-1. Actors (Các tác nhân tham gia vào hệ thống).
-2. Business Flow (Luồng nghiệp vụ chi tiết từng bước).
-3. Functional Requirements (Yêu cầu chức năng của hệ thống).
-4. Non-Functional Requirements (Yêu cầu phi chức năng về bảo mật, hiệu năng, v.v.).
-5. Assumptions & Business Rules (Giả định và Quy tắc nghiệp vụ khắt khe của ngân hàng).
-[Định dạng] Trình bày chuyên nghiệp bằng tiếng Việt, sử dụng danh sách (bullet points) và bảng (nếu cần).
-```
+[Vai trò] Hãy đóng vai trò là một Technical Lead / Code Reviewer chuyên nghiệp mảng Java Spring Boot.
+[Bối cảnh] Mã nguồn API mở tài khoản eKYC ở phiên bản đầu tiên (Bài 3) đã chạy được nhưng thiết kế còn rất thô. Service đang ôm đồm quá nhiều việc (vi phạm Single Responsibility), thiếu cơ chế xử lý ngoại lệ tập trung (Global Exception Handling), và hoàn toàn chưa có Logging.
+[Nhiệm vụ] Hãy xem xét mã nguồn cũ (được cung cấp bên dưới) và thực hiện các công việc sau:
+1. Phân tích Code: Chỉ ra các Code Smell, Technical Debt và các nguyên lý SOLID đang bị vi phạm.
+2. Thực hiện Refactor toàn diện:
+   - Tách lớp Validation: Đưa logic kiểm tra nghiệp vụ (như check trùng CCCD) ra khỏi `AccountServiceImpl` để tuân thủ nguyên lý SRP.
+   - Global Exception Handler: Tạo class `@RestControllerAdvice` để gom toàn bộ lỗi (Validation, Business Logic) về chung một cấu trúc chuẩn `ErrorResponse` DTO.
+   - Thêm Logging: Bổ sung `@Slf4j`, ghi log các điểm quan trọng: bắt đầu request, khi xảy ra lỗi, và kết thúc thành công.
+3. Báo cáo: Lập một bảng tóm tắt "Mã nguồn trước Refactor vs Sau Refactor đã cải thiện được điều gì?".
+[Định dạng] Cung cấp mã nguồn Java đã refactor trong các khối code block. Bảng báo cáo trình bày bằng Markdown Table.
 
-### Lượt Prompt 2: Chuyển đổi Artifacts (Sinh User Story & Use Case)
-```text
-[Nhiệm vụ] Tuyệt vời. Dựa trên bản phân tích nghiệp vụ vừa tạo, hãy tiếp tục thực hiện công việc của một Senior BA bằng cách chuyển đổi các yêu cầu thành các Artifacts tiêu chuẩn của Agile/Scrum. Cụ thể, hãy sinh ra:
-1. Danh sách User Story: Định dạng chuẩn `As a [Actor], I want to [Action], So that [Benefit/Value]`. Chia theo các Epic (Đăng ký, eKYC, Cấp tài khoản). Kèm theo Acceptance Criteria (Tiêu chí nghiệm thu) ngắn gọn cho từng story.
-2. Danh sách Use Case: Liệt kê các Use Case chính của hệ thống, mã hóa theo UC-01, UC-02... kèm mô tả ngắn gọn.
-[Định dạng] Xuất kết quả trong khối code markdown để dễ dàng copy vào công cụ quản lý dự án (như Jira).
+[Mã nguồn cũ cần review]
+(Dán nội dung AccountServiceImpl và AccountController từ Bài 3 vào đây)
 ```
 
 ---
 
-## PHẦN 2: TÀI LIỆU KẾT QUẢ PHÂN TÍCH NGHIỆP VỤ (TƯƠNG ĐƯƠNG FILE 02)
+## PHẦN 2: MÃ NGUỒN TRƯỚC KHI REFACTOR (FILE 02)
 
-### BÁO CÁO PHÂN TÍCH NGHIỆP VỤ: HỆ THỐNG MỞ TÀI KHOẢN eKYC ABC BANK
+*Lưu ý: Dưới đây là trích đoạn file chính mang nhiều "mùi code" (Code Smell) nhất từ Bài 3.*
 
-#### 1. Actors (Các tác nhân tham gia hệ thống)
-*   **Khách hàng (Customer):** Người dùng cuối thực hiện thao tác mở tài khoản trên ứng dụng di động.
-*   **Hệ thống eKYC (AI Provider/Third-party):** Hệ thống trí tuệ nhân tạo đảm nhiệm bóc tách OCR, Liveness Check và Face Matching.
-*   **Hệ thống Core Banking:** Hệ thống lõi của ngân hàng thực hiện tạo thông tin CIF (Customer Information File) và sinh số tài khoản.
-*   **Hệ thống CIC (Tùy chọn):** Trung tâm thông tin tín dụng quốc gia hoặc cơ sở dữ liệu Bộ Công An để kiểm tra chéo tính hợp lệ của CCCD.
+```java
+// TRƯỚC REFACTOR: AccountServiceImpl.java (Ôm đồm, thiếu log, xử lý ngoại lệ lỏng lẻo)
+@Service
+@RequiredArgsConstructor
+public class AccountServiceImpl implements AccountService {
+    private final AccountRepository accountRepository;
 
-#### 2. Business Flow (Luồng nghiệp vụ chi tiết)
-1.  **Khởi tạo:** Khách hàng tải App ABC Bank, chọn "Mở tài khoản mới".
-2.  **Định danh cơ bản:** Khách hàng nhập Số điện thoại, xác thực qua mã OTP.
-3.  **Thu thập tài liệu (OCR):** Khách hàng chụp ảnh mặt trước và mặt sau CCCD có gắn chip. Hệ thống eKYC trích xuất thông tin (Họ tên, Ngày sinh, Số CCCD, Địa chỉ) và kiểm tra dấu hiệu làm giả (Anti-fake).
-4.  **Xác thực sinh trắc học (Liveness Check):** Khách hàng quay video khuôn mặt theo chỉ dẫn (quay trái/phải, mỉm cười).
-5.  **Đối chiếu (Face Matching):** Hệ thống eKYC so sánh khuôn mặt thực tế với ảnh chân dung trên CCCD.
-6.  **Kiểm duyệt nghiệp vụ:** Hệ thống kiểm tra các tiêu chí (Tuổi, Blacklist, Đã có tài khoản chưa).
-7.  **Hoàn tất:** Nếu toàn bộ hợp lệ (Zero manual operation), Core Banking tự động tạo CIF, cấp số tài khoản và gửi SMS/Email thông báo. Khách hàng có thể giao dịch ngay lập tức. Nếu có nghi ngờ, chuyển hồ sơ sang trạng thái "Pending" cho Giao dịch viên duyệt tay (ngoại lệ).
+    @Override
+    @Transactional
+    public AccountRegistrationResponse registerAccount(AccountRegistrationRequest request) {
+        // Business Validation bị nhét trực tiếp vào Service
+        if (accountRepository.existsByCitizenId(request.getCitizenId())) {
+            throw new RuntimeException("CCCD đã tồn tại!"); // Ném lỗi chung chung RuntimeException
+        }
 
-#### 3. Functional Requirements (Yêu cầu chức năng)
-*   **FR01:** Hệ thống cho phép đăng ký và xác thực SĐT qua OTP (SMS/Voice).
-*   **FR02:** Ứng dụng tích hợp Camera SDK để hướng dẫn khách hàng chụp CCCD đúng khung hình, đủ sáng.
-*   **FR03:** Tích hợp engine OCR để đọc và tự động điền (Auto-fill) biểu mẫu thông tin khách hàng từ ảnh CCCD.
-*   **FR04:** Tích hợp engine Liveness Check để phát hiện các hành vi gian lận sinh trắc học (như dùng mặt nạ, ảnh in, video deepfake).
-*   **FR05:** Tích hợp engine Face Matching để tính toán tỷ lệ trùng khớp (Matching Score).
-*   **FR06:** Tích hợp API Core Banking để tạo mã khách hàng (CIF) và số tài khoản tự động (Real-time).
+        Account account = Account.builder()
+                .fullName(request.getFullName())
+                .citizenId(request.getCitizenId())
+                .accountNumber("88" + (10000000 + new Random().nextInt(90000000))) // Logic sinh số bị hardcode
+                .status("PENDING")
+                .build();
 
-#### 4. Non-Functional Requirements (Yêu cầu phi chức năng)
-*   **NFR01 - Hiệu năng (Performance):** Quá trình bóc tách OCR không vượt quá 2 giây. Toàn bộ quy trình eKYC từ lúc gửi ảnh đến khi có kết quả đối chiếu không vượt quá 5 giây.
-*   **NFR02 - Bảo mật (Security):** Mọi hình ảnh và dữ liệu sinh trắc học phải được mã hóa end-to-end (E2EE) và không lưu trữ trên bộ nhớ đệm thiết bị khách hàng.
-*   **NFR03 - Tuân thủ (Compliance):** Tuân thủ nghị định bảo vệ dữ liệu cá nhân (PDPD) và tiêu chuẩn an toàn bảo mật PCI DSS.
-*   **NFR04 - Độ sẵn sàng (Availability):** Hệ thống eKYC đảm bảo Uptime 99.9% để hỗ trợ mở tài khoản 24/7.
-
-#### 5. Assumptions & Business Rules (Giả định & Quy tắc nghiệp vụ)
-*   **BR01 - Tuổi:** Khách hàng phải đủ 18 tuổi trở lên (tính từ ngày sinh trên CCCD đến ngày hiện tại).
-*   **BR02 - Giới hạn định danh:** Một số CCCD và một Số điện thoại chỉ được phép liên kết với một CIF duy nhất.
-*   **BR03 - Ngưỡng đối chiếu sinh trắc học:** Tỷ lệ Face Matching phải >= 90%. Nếu tỷ lệ từ 80% đến 89%, hồ sơ bị đẩy vào hàng đợi duyệt tay (Manual Review). Dưới 80% từ chối tự động.
-*   **BR04 - Giới hạn thử lại (Retry limit):** Khách hàng chỉ được quét Liveness thất bại tối đa 3 lần/ngày. Quá 3 lần, tài khoản bị tạm khóa eKYC 24h.
+        Account savedAccount = accountRepository.save(account);
+        // Không có bất kỳ dòng log nào để theo dõi
+        return AccountRegistrationResponse.builder()
+                .accountId(savedAccount.getId())
+                .status(savedAccount.getStatus())
+                .build();
+    }
+}
+```
 
 ---
 
-### DANH SÁCH USER STORY VÀ USE CASE (ARTIFACTS)
+## PHẦN 3: MÃ NGUỒN SAU KHI REFACTOR (FILE 03)
 
-#### A. Danh sách Use Case
-*   **UC-01:** Xác thực số điện thoại (Verify Phone Number).
-*   **UC-02:** Chụp ảnh và trích xuất CCCD (Capture & OCR ID Document).
-*   **UC-03:** Quét khuôn mặt sống (Perform Liveness Check).
-*   **UC-04:** Đối chiếu thông tin (Identity Matching).
-*   **UC-05:** Sinh số tài khoản ngân hàng (Generate Bank Account).
-*   **UC-06:** Duyệt tay hồ sơ nghi ngờ (Manual Review - dành cho BO/Giao dịch viên).
+#### 3.1. Cấu trúc trả về lỗi dùng chung (`ErrorResponse.java`)
+```java
+package com.abcbank.ekyc.dto;
 
-#### B. Danh sách User Story
+import lombok.Builder;
+import lombok.Data;
+import java.time.LocalDateTime;
 
-**Epic 1: Đăng ký thông tin định danh**
-*   **US-1.1:** *As a* Customer, *I want to* nhập số điện thoại và nhận mã OTP, *So that* tôi có thể xác thực mình là chủ sở hữu của số thuê bao đó.
-    *   *Acceptance Criteria:* Mã OTP gồm 6 chữ số, hết hạn sau 60 giây. Khóa sau 5 lần nhập sai.
+@Data
+@Builder
+public class ErrorResponse {
+    private LocalDateTime timestamp;
+    private int status;
+    private String error;
+    private String message;
+    private Object details; // Chứa chi tiết field bị lỗi nếu là lỗi Validation
+}
+```
 
-**Epic 2: Định danh điện tử (eKYC)**
-*   **US-2.1:** *As a* Customer, *I want to* hệ thống tự động quét và điền thông tin từ ảnh CCCD, *So that* tôi không phải gõ tay từng trường thông tin dễ gây sai sót.
-    *   *Acceptance Criteria:* Chặn các loại ảnh mờ, lóa. Điền đúng >98% các trường: Họ tên, Ngày sinh, Số CCCD, Địa chỉ.
-*   **US-2.2:** *As a* Customer, *I want to* thực hiện quay khuôn mặt theo hướng dẫn của app, *So that* ngân hàng có thể xác nhận tôi là người thật đang thao tác.
-    *   *Acceptance Criteria:* UI phải có viền oval hướng dẫn, phát hiện chuyển động mắt/miệng (Liveness). Chặn hình ảnh giả mạo.
+#### 3.2. Global Exception Handler (`GlobalExceptionHandler.java`)
+```java
+package com.abcbank.ekyc.exception;
 
-**Epic 3: Xử lý và Sinh tài khoản**
-*   **US-3.1:** *As a* Core Banking System, *I want to* tự động nhận dữ liệu eKYC hợp lệ và mở CIF, *So that* có thể hiện thực hóa mục tiêu "Zero manual operation" của ngân hàng.
-    *   *Acceptance Criteria:* Nếu Matching Score >= 90% và tuổi >= 18, tự động gọi API mở tài khoản và trả về Số tài khoản trong vòng < 3s.
-*   **US-3.2:** *As a* Customer, *I want to* nhận được tin nhắn SMS và màn hình chúc mừng kèm số tài khoản mới, *So that* tôi biết mình đã mở tài khoản thành công và có thể dùng ngay.
+import com.abcbank.ekyc.dto.ErrorResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Lớp tập trung xử lý toàn bộ các Exception bị ném ra từ Controller/Service.
+ */
+@RestControllerAdvice
+@Slf4j
+public class GlobalExceptionHandler {
+
+    // Xử lý lỗi Business Logic (Trùng CCCD)
+    @ExceptionHandler(DuplicateCitizenIdException.class)
+    public ResponseEntity<ErrorResponse> handleBusinessException(DuplicateCitizenIdException ex) {
+        log.warn("Business Exception: {}", ex.getMessage());
+        ErrorResponse response = ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.CONFLICT.value())
+                .error(HttpStatus.CONFLICT.getReasonPhrase())
+                .message(ex.getMessage())
+                .build();
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+    }
+
+    // Xử lý lỗi Validation (@Valid từ DTO)
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException ex) {
+        Map<String, String> errors = new HashMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(error -> 
+            errors.put(error.getField(), error.getDefaultMessage()));
+
+        log.warn("Validation Exception: {}", errors);
+        ErrorResponse response = ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error("Validation Failed")
+                .message("Dữ liệu đầu vào không hợp lệ")
+                .details(errors)
+                .build();
+        return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+}
+```
+
+#### 3.3. Lớp tách biệt Logic Validation (`AccountValidator.java`)
+```java
+package com.abcbank.ekyc.validator;
+
+import com.abcbank.ekyc.exception.DuplicateCitizenIdException;
+import com.abcbank.ekyc.repository.AccountRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+/**
+ * Tách biệt logic kiểm tra nghiệp vụ để đảm bảo nguyên lý Single Responsibility.
+ */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class AccountValidator {
+    private final AccountRepository accountRepository;
+
+    public void validateForRegistration(String citizenId) {
+        log.debug("Đang kiểm tra trùng lặp cho CCCD: {}", citizenId);
+        if (accountRepository.existsByCitizenId(citizenId)) {
+            log.error("Kiểm tra thất bại: CCCD {} đã tồn tại.", citizenId);
+            throw new DuplicateCitizenIdException("CCCD đã tồn tại trong hệ thống. Không thể đăng ký mới!");
+        }
+    }
+}
+```
+
+#### 3.4. Service chính sau khi Refactor (`AccountServiceImpl.java`)
+```java
+package com.abcbank.ekyc.service.impl;
+
+import com.abcbank.ekyc.dto.AccountRegistrationRequest;
+import com.abcbank.ekyc.dto.AccountRegistrationResponse;
+import com.abcbank.ekyc.entity.Account;
+import com.abcbank.ekyc.repository.AccountRepository;
+import com.abcbank.ekyc.service.AccountService;
+import com.abcbank.ekyc.validator.AccountValidator;
+import com.abcbank.ekyc.util.AccountNumberGenerator;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class AccountServiceImpl implements AccountService {
+
+    private final AccountRepository accountRepository;
+    private final AccountValidator accountValidator; // Tiêm Validator vào thay vì tự xử lý
+    private final AccountNumberGenerator numberGenerator; // Tách logic sinh số TK
+
+    @Override
+    @Transactional
+    public AccountRegistrationResponse registerAccount(AccountRegistrationRequest request) {
+        log.info("Bắt đầu request mở tài khoản cho SĐT: {}", request.getPhone());
+
+        // 1. Giao phó việc kiểm tra nghiệp vụ cho lớp Validator
+        accountValidator.validateForRegistration(request.getCitizenId());
+
+        // 2. Khởi tạo đối tượng
+        Account account = Account.builder()
+                .fullName(request.getFullName())
+                .phone(request.getPhone())
+                .email(request.getEmail())
+                .citizenId(request.getCitizenId())
+                .accountNumber(numberGenerator.generate()) 
+                .status("PENDING")
+                .build();
+
+        // 3. Lưu vào Database
+        Account savedAccount = accountRepository.save(account);
+        log.info("Lưu tài khoản thành công! Account ID: {}, Trạng thái: {}", savedAccount.getId(), savedAccount.getStatus());
+
+        return AccountRegistrationResponse.builder()
+                .accountId(savedAccount.getId())
+                .accountNumber(savedAccount.getAccountNumber())
+                .status(savedAccount.getStatus())
+                .build();
+    }
+}
+```
 
 ---
 
-## PHẦN 3: ẢNH CHỤP MÀN HÌNH (FILE 03)
-*(Sinh viên chú ý: Hãy sử dụng 2 Lượt Prompt ở Phần 1 paste vào ChatGPT / Gemini / Antigravity, sau đó chụp màn hình lại và đính kèm vào file nộp bài cho giảng viên để hoàn thiện yêu cầu File 03).*
+## PHẦN 4: BÁO CÁO TÓM TẮT QUÁ TRÌNH CẢI TIẾN HỆ THỐNG (IMPROVEMENT SUMMARY)
+
+| Khía Cạnh | Mã nguồn trước Refactor (Technical Debt) | Mã nguồn sau Refactor (Clean Code) | Nguyên lý/Kỹ thuật áp dụng |
+| :--- | :--- | :--- | :--- |
+| **Trách nhiệm (Responsibility)** | Lớp `AccountServiceImpl` ôm đồm việc kiểm tra trùng CCCD, cấu hình Entity, tự sinh số tài khoản ngẫu nhiên, và lưu DB. | Tách `AccountValidator` riêng. Tách `AccountNumberGenerator` riêng. Lớp Service giờ chỉ đóng vai trò điều phối (Orchestrator). | **S**OLID (Single Responsibility Principle - Nguyên lý Đơn trách nhiệm). |
+| **Xử lý ngoại lệ (Exception Handling)** | Ném `RuntimeException` cứng trong Service. Spring Boot trả về mã lỗi 500 kèm chuỗi Stack Trace khổng lồ ra phía Client, rò rỉ cấu trúc DB. | Tạo lớp `GlobalExceptionHandler` (`@RestControllerAdvice`) bắt các ngoại lệ custom. Trả về DTO `ErrorResponse` đồng nhất (chuẩn JSON, có Timestamp, Status). | **Global Exception Handling** (AOP - Aspect Oriented Programming). |
+| **Truy vết lỗi (Logging)** | Hoàn toàn không có log. Nếu khách hàng báo lỗi không đăng ký được, dev không biết request chết ở dòng nào. | Áp dụng `@Slf4j`. Sử dụng các cấp độ log chuẩn: `log.info` cho luồng thành công, `log.debug` khi kiểm tra dữ liệu, `log.warn`/`log.error` khi có Exception. | **Standardized Logging** (Giúp giảm thời gian MTTR - Mean Time to Recovery). |
+| **Quản lý Mã lỗi HTTP** | Mọi Exception đều dồn về HTTP 500 (Internal Server Error) do hệ thống crash. | Phân định rõ ràng: Trùng CCCD trả về `409 Conflict`. Lỗi điền thiếu Form trả về `400 Bad Request`. | **RESTful API Best Practices**. |
